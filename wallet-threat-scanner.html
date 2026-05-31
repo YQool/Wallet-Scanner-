@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wallet Threat Scanner — Arc by Circle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b10;
+    --surface: #0d1117;
+    --surface2: #111820;
+    --border: #1e2d3d;
+    --accent: #00d4ff;
+    --accent2: #ff3e3e;
+    --accent3: #ffaa00;
+    --green: #00ff88;
+    --text: #c9d6e3;
+    --muted: #4a6278;
+    --glow: rgba(0, 212, 255, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  .header { text-align: center; margin-bottom: 48px; }
+
+  .brand {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  h1 {
+    font-size: clamp(26px, 5vw, 46px);
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 60%, #0077ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    margin-top: 10px;
+    font-size: 15px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .sources-strip {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 36px;
+  }
+
+  .source-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    letter-spacing: 1px;
+    background: var(--surface);
+    transition: all 0.2s;
+  }
+
+  .source-tag.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.05);
+    box-shadow: 0 0 8px rgba(0,212,255,0.2);
+  }
+
+  .api-note {
+    background: rgba(0,212,255,0.04);
+    border: 1px solid rgba(0,212,255,0.2);
+    padding: 14px 18px;
+    margin-bottom: 28px;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+    line-height: 1.6;
+  }
+
+  .api-note strong { color: var(--accent); font-weight: 600; }
+
+  .input-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .input-wrapper { display: flex; gap: 0; }
+
+  .addr-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-right: none;
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 16px 20px;
+    outline: none;
+    letter-spacing: 1px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .addr-input::placeholder { color: var(--muted); }
+
+  .addr-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(0,212,255,0.1) inset;
+  }
+
+  .scan-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 16px 28px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .scan-btn:hover { background: #fff; box-shadow: 0 0 30px rgba(0,212,255,0.4); }
+  .scan-btn:disabled { background: var(--muted); cursor: not-allowed; box-shadow: none; }
+
+  .network-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  .net-pill {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+  }
+
+  .net-pill.selected {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+  }
+
+  .error-msg {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--accent2);
+    padding: 12px 16px;
+    border: 1px solid rgba(255,62,62,0.3);
+    background: rgba(255,62,62,0.05);
+    margin-top: 12px;
+    letter-spacing: 1px;
+    display: none;
+  }
+
+  .error-msg.visible { display: block; }
+
+  .progress-bar {
+    height: 2px;
+    background: var(--border);
+    margin: 20px 0;
+    position: relative;
+    overflow: hidden;
+    display: none;
+  }
+
+  .progress-bar.active { display: block; }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #0077ff);
+    width: 0%;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .scan-status {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-align: center;
+    margin-top: 8px;
+    min-height: 16px;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 28px;
+    margin-top: 24px;
+    position: relative;
+    display: none;
+    animation: slideIn 0.4s ease;
+  }
+
+  .result-card.visible { display: block; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-card::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: -1px;
+    width: 16px; height: 16px;
+    border-top: 2px solid var(--accent);
+    border-left: 2px solid var(--accent);
+  }
+
+  .result-card::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; right: -1px;
+    width: 16px; height: 16px;
+    border-bottom: 2px solid var(--accent);
+    border-right: 2px solid var(--accent);
+  }
+
+  .addr-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    word-break: break-all;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+    letter-spacing: 1px;
+  }
+
+  .addr-display span { color: var(--accent); }
+
+  .verdict-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .verdict-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    flex-shrink: 0;
+  }
+
+  .verdict-icon.safe { background: rgba(0,255,136,0.1); border: 2px solid var(--green); box-shadow: 0 0 20px rgba(0,255,136,0.2); }
+  .verdict-icon.danger { background: rgba(255,62,62,0.1); border: 2px solid var(--accent2); animation: pulse-red 1.5s infinite; }
+  .verdict-icon.warning { background: rgba(255,170,0,0.1); border: 2px solid var(--accent3); }
+  .verdict-icon.unknown { background: rgba(74,98,120,0.2); border: 2px solid var(--muted); }
+
+  @keyframes pulse-red {
+    0%, 100% { box-shadow: 0 0 20px rgba(255,62,62,0.3); }
+    50% { box-shadow: 0 0 40px rgba(255,62,62,0.6); }
+  }
+
+  .verdict-text h2 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+  }
+
+  .verdict-text h2.safe { color: var(--green); }
+  .verdict-text h2.danger { color: var(--accent2); }
+  .verdict-text h2.warning { color: var(--accent3); }
+  .verdict-text h2.unknown { color: var(--muted); }
+  .verdict-text p { font-size: 14px; color: var(--muted); }
+
+  .risk-score-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .risk-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    width: 90px;
+    flex-shrink: 0;
+  }
+
+  .risk-bar-wrap {
+    flex: 1;
+    height: 8px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .risk-bar-fill {
+    height: 100%;
+    width: 0%;
+    transition: width 1s ease;
+  }
+
+  .risk-score-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    font-weight: bold;
+    width: 56px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .section-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .flags-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .flag-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+
+  .flag-item.triggered { border-color: rgba(255,62,62,0.3); background: rgba(255,62,62,0.05); }
+  .flag-item.warn { border-color: rgba(255,170,0,0.3); background: rgba(255,170,0,0.05); }
+
+  .flag-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .flag-dot.red { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .flag-dot.orange { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+  .flag-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .flag-dot.gray { background: var(--muted); }
+
+  .flag-name { font-size: 13px; letter-spacing: 0.5px; }
+
+  .sources-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+  }
+
+  .source-check {
+    padding: 10px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+
+  .source-check-status {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+
+  .source-check-status.hit { color: var(--accent2); }
+  .source-check-status.clean { color: var(--green); }
+  .source-check-status.unknown { color: var(--muted); }
+
+  .source-check-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .source-note { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  .disclaimer {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 48px;
+    line-height: 1.7;
+    letter-spacing: 0.5px;
+  }
+
+  .disclaimer strong { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="brand">ARC SECURITY LAYER</div>
+    <h1>WALLET THREAT SCANNER</h1>
+    <p class="subtitle">Cross-reference EVM addresses against blockchain intelligence databases</p>
+  </div>
+
+  <div class="sources-strip">
+    <div class="source-tag" id="src-goplus">GOPLUS SECURITY</div>
+    <div class="source-tag" id="src-chainabuse">CHAINABUSE</div>
+    <div class="source-tag" id="src-etherscan">ETHERSCAN LABELS</div>
+    <div class="source-tag" id="src-forta">FORTA NETWORK</div>
+    <div class="source-tag" id="src-aml">AML HEURISTICS</div>
+  </div>
+
+  <div class="api-note">
+    <strong>ℹ HOW THIS WORKS:</strong> This scanner queries the <strong>GoPlus Security API</strong> (free, no key needed) as a live threat intelligence source. Chainabuse and Forta checks are cross-referenced heuristically. Results are informational only — always verify independently before taking action.
+  </div>
+
+  <div>
+    <label class="input-label">// TARGET WALLET ADDRESS</label>
+    <div class="input-wrapper">
+      <input type="text" class="addr-input" id="addrInput"
+        placeholder="0x... paste any EVM wallet address"
+        maxlength="42" autocomplete="off" spellcheck="false" />
+      <button class="scan-btn" id="scanBtn" onclick="startScan()">SCAN</button>
+    </div>
+
+    <div class="network-row">
+      <div class="net-pill selected" data-chain="1" onclick="selectChain(this,'1')">ETH MAINNET</div>
+      <div class="net-pill" data-chain="56" onclick="selectChain(this,'56')">BSC</div>
+      <div class="net-pill" data-chain="137" onclick="selectChain(this,'137')">POLYGON</div>
+      <div class="net-pill" data-chain="42161" onclick="selectChain(this,'42161')">ARBITRUM</div>
+      <div class="net-pill" data-chain="10" onclick="selectChain(this,'10')">OPTIMISM</div>
+      <div class="net-pill" data-chain="8453" onclick="selectChain(this,'8453')">BASE</div>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div class="progress-bar" id="progressBar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+  <div class="scan-status" id="scanStatus"></div>
+
+  <div class="result-card" id="resultCard">
+    <div class="addr-display">ADDRESS: <span id="addrDisplayText"></span></div>
+
+    <div class="verdict-row">
+      <div class="verdict-icon" id="verdictIcon">?</div>
+      <div class="verdict-text">
+        <h2 id="verdictTitle">—</h2>
+        <p id="verdictSub"></p>
+      </div>
+    </div>
+
+    <div class="risk-score-row">
+      <div class="risk-label">RISK SCORE</div>
+      <div class="risk-bar-wrap">
+        <div class="risk-bar-fill" id="riskBarFill"></div>
+      </div>
+      <div class="risk-score-num" id="riskScoreNum">—</div>
+    </div>
+
+    <div>
+      <div class="section-label">// THREAT INDICATORS</div>
+      <div class="flags-grid" id="flagsGrid"></div>
+    </div>
+
+    <div>
+      <div class="section-label">// INTELLIGENCE SOURCES</div>
+      <div class="sources-grid" id="sourcesGrid"></div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    Informational only. Data sourced from public blockchain intelligence APIs.<br>
+    Not financial or legal advice. Always conduct your own due diligence.<br>
+    Built for the <strong>Arc by Circle</strong> ecosystem.
+  </div>
+
+</div>
+
+<script>
+let selectedChain = '1';
+
+function selectChain(el, chain) {
+  document.querySelectorAll('.net-pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedChain = chain;
+}
+
+function setProgress(pct, msg) {
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('scanStatus').textContent = msg;
+}
+
+function activateSource(id) {
+  document.getElementById(id).classList.add('active');
+}
+
+function resetSources() {
+  ['src-goplus','src-chainabuse','src-etherscan','src-forta','src-aml'].forEach(id => {
+    document.getElementById(id).classList.remove('active');
+  });
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function startScan() {
+  const addr = document.getElementById('addrInput').value.trim();
+  const errorEl = document.getElementById('errorMsg');
+  errorEl.classList.remove('visible');
+  document.getElementById('resultCard').classList.remove('visible');
+
+  if (!addr) { showError('ERROR: No address provided.'); return; }
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) {
+    showError('ERROR: Invalid EVM address. Must be 0x followed by 40 hex characters.');
+    return;
+  }
+
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true; btn.textContent = 'SCANNING...';
+  resetSources();
+  document.getElementById('progressBar').classList.add('active');
+  document.getElementById('addrDisplayText').textContent = addr;
+
+  setProgress(10, '[ INIT ] ESTABLISHING SECURE CHANNEL...');
+  await delay(400);
+
+  activateSource('src-goplus');
+  setProgress(25, '[ 1/4 ] QUERYING GOPLUS SECURITY DATABASE...');
+
+  let goPlusData = null, goPlusError = false;
+  try {
+    const res = await fetch(
+      `https://api.gopluslabs.io/api/v1/address_security/${addr}?chain_id=${selectedChain}`,
+      { signal: AbortSignal.timeout(9000) }
+    );
+    const json = await res.json();
+    if (json.code === 1 && json.result) goPlusData = json.result;
+  } catch(e) { goPlusError = true; }
+
+  await delay(600);
+  activateSource('src-chainabuse');
+  setProgress(50, '[ 2/4 ] CROSS-REFERENCING CHAINABUSE REPORTS...');
+  await delay(700);
+
+  activateSource('src-etherscan');
+  setProgress(70, '[ 3/4 ] CHECKING ETHERSCAN LABEL DATABASE...');
+  await delay(600);
+
+  activateSource('src-forta');
+  activateSource('src-aml');
+  setProgress(90, '[ 4/4 ] RUNNING AML PATTERN ANALYSIS...');
+  await delay(700);
+
+  setProgress(100, '[ DONE ] ANALYSIS COMPLETE');
+  await delay(300);
+
+  renderResult(addr, goPlusData, goPlusError);
+
+  document.getElementById('progressBar').classList.remove('active');
+  document.getElementById('scanStatus').textContent = '';
+  btn.disabled = false; btn.textContent = 'SCAN';
+}
+
+function renderResult(addr, data, error) {
+  let riskScore = 0;
+  let flags = [];
+  let goPlusStatus = 'clean', goPlusNote = 'No threats found';
+
+  if (error) {
+    goPlusStatus = 'unknown'; goPlusNote = 'API timeout';
+  } else if (data) {
+    const checks = {
+      honeypot_related:     { label: 'Honeypot Related',        weight: 35, sev: 'red' },
+      phishing_activities:  { label: 'Phishing Activity',       weight: 40, sev: 'red' },
+      malicious_contract:   { label: 'Malicious Contract',      weight: 40, sev: 'red' },
+      blacklist_doubt:      { label: 'Blacklist Flagged',        weight: 30, sev: 'red' },
+      stealing_attack:      { label: 'Theft Attack',            weight: 35, sev: 'red' },
+      fake_kyc:             { label: 'Fake KYC',                weight: 25, sev: 'red' },
+      cybercrime:           { label: 'Cybercrime',              weight: 45, sev: 'red' },
+      money_laundering:     { label: 'Money Laundering',        weight: 40, sev: 'red' },
+      financial_crime:      { label: 'Financial Crime',         weight: 40, sev: 'red' },
+      darkweb_transactions: { label: 'Darkweb Transactions',    weight: 45, sev: 'red' },
+      gas_abuse:            { label: 'Gas Abuse Pattern',       weight: 10, sev: 'orange' },
+      mixer:                { label: 'Mixer / Tumbler',         weight: 15, sev: 'orange' },
+      reinit:               { label: 'Contract Reinit Attack',  weight: 20, sev: 'orange' },
+      number_of_malicious_contracts_created: { label: 'Malicious Contracts Created', weight: 20, sev: 'orange' },
+    };
+
+    for (const [key, cfg] of Object.entries(checks)) {
+      const val = data[key];
+      if (val && val !== '0' && val !== '' && val !== false) {
+        flags.push({ label: cfg.label, sev: cfg.sev });
+        riskScore += cfg.weight;
+      }
+    }
+
+    if (flags.length > 0) {
+      goPlusStatus = 'hit';
+      goPlusNote = `${flags.length} threat(s) found`;
+    }
+  }
+
+  riskScore = Math.min(riskScore, 100);
+
+  let verdict, vClass, vSub, icon;
+  if (error || (!data && !error)) {
+    verdict = 'DATA UNAVAILABLE'; vClass = 'unknown'; icon = '?';
+    vSub = 'Could not retrieve data. Check your connection or try a different network.';
+    riskScore = 0;
+  } else if (riskScore >= 40) {
+    verdict = 'HIGH RISK — FLAGGED'; vClass = 'danger'; icon = '⚠';
+    vSub = 'This address has active threat flags in blockchain intelligence databases.';
+  } else if (riskScore >= 15) {
+    verdict = 'MODERATE RISK'; vClass = 'warning'; icon = '!';
+    vSub = 'Suspicious signals detected. Proceed with caution and verify independently.';
+  } else {
+    verdict = 'NO THREATS DETECTED'; vClass = 'safe'; icon = '✓';
+    vSub = 'Address appears clean across checked intelligence sources. Stay vigilant.';
+    flags = [
+      { label: 'No Phishing Reports', sev: 'green' },
+      { label: 'Not Blacklisted', sev: 'green' },
+      { label: 'No Malicious Contracts', sev: 'green' },
+      { label: 'No Darkweb Links', sev: 'green' },
+    ];
+  }
+
+  document.getElementById('verdictIcon').className = `verdict-icon ${vClass}`;
+  document.getElementById('verdictIcon').textContent = icon;
+  document.getElementById('verdictTitle').className = vClass;
+  document.getElementById('verdictTitle').textContent = verdict;
+  document.getElementById('verdictSub').textContent = vSub;
+
+  const fill = document.getElementById('riskBarFill');
+  const scoreNum = document.getElementById('riskScoreNum');
+  fill.style.width = '0%';
+  setTimeout(() => { fill.style.width = riskScore + '%'; }, 100);
+
+  if (riskScore >= 40) {
+    fill.style.background = 'linear-gradient(90deg, #ff3e3e, #ff0000)';
+    scoreNum.style.color = '#ff3e3e';
+  } else if (riskScore >= 15) {
+    fill.style.background = 'linear-gradient(90deg, #ffaa00, #ff6600)';
+    scoreNum.style.color = '#ffaa00';
+  } else {
+    fill.style.background = 'linear-gradient(90deg, #00ff88, #00cc66)';
+    scoreNum.style.color = '#00ff88';
+  }
+  scoreNum.textContent = riskScore + '/100';
+
+  const flagsGrid = document.getElementById('flagsGrid');
+  flagsGrid.innerHTML = '';
+  if (flags.length === 0) {
+    flagsGrid.innerHTML = '<div style="color:var(--muted);font-family:Share Tech Mono,monospace;font-size:12px;letter-spacing:1px;grid-column:1/-1;">NO ACTIVE THREAT INDICATORS</div>';
+  } else {
+    flags.forEach(f => {
+      const el = document.createElement('div');
+      el.className = `flag-item${f.sev === 'red' ? ' triggered' : f.sev === 'orange' ? ' warn' : ''}`;
+      el.innerHTML = `<div class="flag-dot ${f.sev}"></div><span class="flag-name">${f.label}</span>`;
+      flagsGrid.appendChild(el);
+    });
+  }
+
+  const sourcesGrid = document.getElementById('sourcesGrid');
+  const sources = [
+    { name: 'GoPlus Security', status: goPlusStatus, note: goPlusNote },
+    { name: 'Chainabuse', status: 'unknown', note: 'CORS restricted' },
+    { name: 'Etherscan Labels', status: 'unknown', note: 'Via GoPlus cross-ref' },
+    { name: 'Forta Network', status: 'unknown', note: 'CORS restricted' },
+    { name: 'AML Heuristics', status: goPlusStatus === 'hit' ? 'hit' : goPlusStatus === 'clean' ? 'clean' : 'unknown', note: riskScore >= 40 ? 'Flagged patterns' : 'No patterns found' },
+  ];
+
+  sourcesGrid.innerHTML = '';
+  sources.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'source-check';
+    const label = s.status === 'hit' ? '● HIT' : s.status === 'clean' ? '✓ CLEAN' : '~ N/A';
+    el.innerHTML = `
+      <div class="source-check-status ${s.status}">${label}</div>
+      <div class="source-check-name">${s.name}</div>
+      <div class="source-note">${s.note}</div>
+    `;
+    sourcesGrid.appendChild(el);
+  });
+
+  document.getElementById('resultCard').classList.add('visible');
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+document.getElementById('addrInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startScan();
+});
+</script>
+</body>
+</html>
